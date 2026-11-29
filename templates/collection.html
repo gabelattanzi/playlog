@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Collection{% endblock %}
+
+{% block content %}
+<h1 class="mb-3">My collection</h1>
+<p class="text-body-secondary">
+    Your saved games will appear here.
+    <a href="{{ url_for('search') }}">Search for a game</a> to get started.
+</p>
+{% endblock %}
