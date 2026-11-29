@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{% if query %}{{ query }} - Search{% else %}Search{% endif %}{% endblock %}
+
+{% block content %}
+<h1 class="mb-3">Search games</h1>
+
+<form class="d-flex gap-2 mb-4 col-lg-6" action="{{ url_for('search') }}" method="get" role="search">
+    <label for="search-q" class="visually-hidden">Game title</label>
+    <input id="search-q" class="form-control" type="search" name="q" value="{{ query }}"
+           placeholder="Game title" required autofocus>
+    <button class="btn btn-primary" type="submit">Search</button>
+</form>
+
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% elif query and not results %}
+<p class="text-body-secondary">No games found for "{{ query }}". Try a different spelling.</p>
+{% elif results %}
+<p class="text-body-secondary">Top {{ results|length }} results for "{{ query }}"</p>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+    {% for game in results %}
+    <div class="col">
+        <div class="card h-100 game-card">
+            <img src="{{ game.cover_url or url_for('static', filename='img/no-cover.svg') }}"
+                 class="card-img-top game-cover" alt="Cover art for {{ game.title }}" loading="lazy">
+            <div class="card-body">
+                <h2 class="card-title h6">
+                    <a class="stretched-link text-decoration-none"
+                       href="{{ url_for('game_details', rawg_id=game.rawg_id) }}">{{ game.title }}</a>
+                </h2>
+                <p class="card-text small text-body-secondary mb-2">Released {{ game.released|nice_date }}</p>
+                {% for platform in game.platforms %}
+                <span class="badge text-bg-light border">{{ platform.name }}</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
