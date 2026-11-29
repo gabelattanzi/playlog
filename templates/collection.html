@@ -2,9 +2,51 @@
 {% block title %}Collection{% endblock %}
 
 {% block content %}
-<h1 class="mb-3">My collection</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="mb-0">My collection</h1>
+    <a class="btn btn-primary" href="{{ url_for('search') }}">Add a game</a>
+</div>
+
+{% if entries %}
 <p class="text-body-secondary">
-    Your saved games will appear here.
-    <a href="{{ url_for('search') }}">Search for a game</a> to get started.
+    {{ entries|length }} {{ "entry" if entries|length == 1 else "entries" }}
 </p>
+<div class="table-responsive bg-white rounded border shadow-sm">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th scope="col"><span class="visually-hidden">Cover</span></th>
+                <th scope="col">Game</th>
+                <th scope="col">Platform</th>
+                <th scope="col">Status</th>
+                <th scope="col">Added</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+            {% set status = STATUSES[entry.status] %}
+            <tr>
+                <td>
+                    <img src="{{ entry.cover_url or url_for('static', filename='img/no-cover.svg') }}"
+                         class="rounded collection-cover" alt="" loading="lazy">
+                </td>
+                <td>
+                    <a class="fw-semibold text-decoration-none"
+                       href="{{ url_for('game_details', rawg_id=entry.rawg_id) }}">{{ entry.title }}</a>
+                    <div class="small text-body-secondary">Released {{ entry.released|nice_date }}</div>
+                </td>
+                <td>{{ entry.platform }}</td>
+                <td><span class="badge text-bg-{{ status.color }}">{{ status.label }}</span></td>
+                <td class="text-nowrap">{{ entry.added_at|nice_date }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="text-center py-5 bg-white rounded border">
+    <p class="lead">Your collection is empty.</p>
+    <a class="btn btn-primary" href="{{ url_for('search') }}">Search for a game</a>
+</div>
+{% endif %}
 {% endblock %}
