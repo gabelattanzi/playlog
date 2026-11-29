@@ -18,3 +18,11 @@
 .game-description {
     white-space: pre-line;
 }
+
+/* Small covers in the collection table */
+.collection-cover {
+    width: 96px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background-color: #dee2e6;
+}
