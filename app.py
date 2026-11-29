@@ -5,21 +5,38 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, abort, render_template, request
 
+import database
 import rawg
+from database import get_db
 
 load_dotenv(Path(__file__).resolve().with_name(".env"))
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "playlog-dev-key")
+database.init_app(app)
+
+# Status codes stored in the database, with the label and Bootstrap color shown for each.
+STATUSES = {
+    "want_to_play": {"label": "Want to Play", "color": "secondary"},
+    "playing": {"label": "Playing", "color": "primary"},
+    "completed": {"label": "Completed", "color": "success"},
+    "dropped": {"label": "Dropped", "color": "danger"},
+}
+
+
+@app.context_processor
+def add_template_globals():
+    """Make STATUSES available in every template."""
+    return {"STATUSES": STATUSES}
 
 
 @app.template_filter("nice_date")
 def nice_date(value):
-    """Turn '2012-10-22' into 'Oct 22, 2012'. Missing dates show as 'TBA'."""
+    """Turn '2012-10-22' (or '2012-10-22 18:30:00') into 'Oct 22, 2012'. Missing dates show as 'TBA'."""
     if not value:
         return "TBA"
     try:
-        d = date.fromisoformat(value)
+        d = date.fromisoformat(value[:10])
     except ValueError:
         return value
     return f"{d:%b} {d.day}, {d.year}"
@@ -56,7 +73,16 @@ def game_details(rawg_id):
 
 @app.get("/collection")
 def collection():
-    return render_template("collection.html")
+    entries = get_db().execute("""
+        SELECT e.id, e.status, e.added_at,
+               g.rawg_id, g.title, g.released, g.cover_url,
+               p.name AS platform
+        FROM collection_entries AS e
+        JOIN games     AS g ON g.id = e.game_id
+        JOIN platforms AS p ON p.id = e.platform_id
+        ORDER BY e.added_at DESC, e.id DESC
+    """).fetchall()
+    return render_template("collection.html", entries=entries)
 
 
 @app.get("/about")
