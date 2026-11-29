@@ -1,0 +1,20 @@
+/* Covers: Crop RAWG images to one shape */
+.game-cover {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background-color: #dee2e6;
+}
+
+.game-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.game-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+}
+
+/* RAWG descriptions use line breaks between paragraphs. */
+.game-description {
+    white-space: pre-line;
+}
