@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<section class="p-4 p-md-5 mb-4 bg-white rounded border shadow-sm">
+    <h1 class="display-5 fw-bold">Your games, all in one place</h1>
+    <p class="lead col-lg-8">
+        PlayLog keeps track of the games you own across every platform, and
+        whether you want to play them, are playing them, or have finished them.
+    </p>
+    <form class="d-flex gap-2 col-lg-6" action="{{ url_for('search') }}" method="get" role="search">
+        <label for="home-search" class="visually-hidden">Game title</label>
+        <input id="home-search" class="form-control" type="search" name="q"
+               placeholder="Search for a game, e.g. Hotline Miami" required>
+        <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+</section>
+
+<section>
+    <h2 class="h4">Your collection at a glance</h2>
+    <p class="text-body-secondary">Collection stats will appear here.</p>
+</section>
+{% endblock %}
