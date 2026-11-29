@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ game.title if game else "Game unavailable" }}{% endblock %}
+
+{% block content %}
+<p><a href="javascript:history.back()">&larr; Back</a></p>
+
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% else %}
+<div class="row g-4">
+    <div class="col-md-5 col-lg-4">
+        <img src="{{ game.cover_url or url_for('static', filename='img/no-cover.svg') }}"
+             class="img-fluid rounded border game-cover" alt="Cover art for {{ game.title }}">
+    </div>
+
+    <div class="col-md-7 col-lg-8">
+        <h1>{{ game.title }}</h1>
+        <p class="text-body-secondary">
+            Released {{ game.released|nice_date }}
+            {% if game.developers %} · {{ game.developers|join(", ") }}{% endif %}
+        </p>
+
+        <dl class="row">
+            <dt class="col-sm-3">Platforms</dt>
+            <dd class="col-sm-9">
+                {% for platform in game.platforms %}
+                <span class="badge text-bg-light border">{{ platform.name }}</span>
+                {% else %}
+                <span class="text-body-secondary">None listed</span>
+                {% endfor %}
+            </dd>
+            {% if game.genres %}
+            <dt class="col-sm-3">Genres</dt>
+            <dd class="col-sm-9">{{ game.genres|join(", ") }}</dd>
+            {% endif %}
+        </dl>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5">Add to your collection</h2>
+                <p class="text-body-secondary mb-0">Saving games is coming soon.</p>
+            </div>
+        </div>
+
+        {% if game.description %}
+        <h2 class="h5">About this game</h2>
+        <p class="game-description">{{ game.description }}</p>
+        {% endif %}
+
+        <p class="small">
+            <a href="https://rawg.io/games/{{ game.slug }}" target="_blank" rel="noopener">View on RAWG</a>
+            {% if game.website %} · <a href="{{ game.website }}" target="_blank" rel="noopener">Official website</a>{% endif %}
+        </p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
