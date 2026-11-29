@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}About{% endblock %}
+
+{% block content %}
+<div class="col-lg-8">
+    <h1 class="mb-3">About PlayLog</h1>
+    <p>
+        Oftentimes players own games across several platforms: a PC, a couple of
+        consoles, and maybe a handheld. Each platform has its own library, which
+        makes it hard to remember what you own, where you own it, and what to
+        play next. PlayLog puts all of that into one list.
+    </p>
+
+    <h2 class="h4 mt-4">How to use it</h2>
+    <ol>
+        <li><a href="{{ url_for('search') }}">Search</a> for a game by title.</li>
+        <li>Open the game and add it to your collection with the platform you own it on and a status.</li>
+        <li>Visit your <a href="{{ url_for('collection') }}">collection</a> to filter it, update statuses, or remove games.</li>
+    </ol>
+
+    <h2 class="h4 mt-4">Built with</h2>
+    <p>Python and Flask, SQLite, Jinja templates, Bootstrap, and JavaScript.</p>
+
+    <h2 class="h4 mt-4">Credits</h2>
+    <p>
+        Game information and cover images come from the
+        <a href="https://rawg.io" target="_blank" rel="noopener">RAWG Video Games Database</a>.
+    </p>
+    <p>
+        Playlog built by Gabe Lattanzi
+    </p>
+        
+</div>
+{% endblock %}
