@@ -38,7 +38,55 @@
         <div class="card mb-4">
             <div class="card-body">
                 <h2 class="h5">Add to your collection</h2>
-                <p class="text-body-secondary mb-0">Saving games is coming soon.</p>
+                {% if entries %}
+                <p class="mb-2">
+                    Already saved:
+                    {% for entry in entries %}
+                    {% set status = STATUSES[entry.status] %}
+                    <span class="text-nowrap me-2">
+                        {{ entry.platform }}
+                        <span class="badge text-bg-{{ status.color }}">{{ status.label }}</span>
+                    </span>
+                    {% endfor %}
+                </p>
+                {% endif %}
+
+                {% macro platform_option(platform) %}
+                {% set owned = platform.rawg_id in owned_platforms %}
+                <option value="{{ platform.rawg_id }}" {{ "disabled" if owned }}>
+                    {{ platform.name }}{{ " (already saved)" if owned }}
+                </option>
+                {% endmacro %}
+                <form class="row g-2 align-items-end" method="post"
+                      action="{{ url_for('add_entry', rawg_id=game.rawg_id) }}">
+                    <div class="col-sm">
+                        <label for="platform" class="form-label">Platform you own it on</label>
+                        <select id="platform" name="platform" class="form-select" required>
+                            <option value="" selected disabled>Choose a platform</option>
+                            {% if game.platforms %}
+                            <optgroup label="Listed for this game">
+                                {% for platform in game.platforms %}{{ platform_option(platform) }}{% endfor %}
+                            </optgroup>
+                            {% endif %}
+                            {% if other_platforms %}
+                            <optgroup label="Other platforms">
+                                {% for platform in other_platforms %}{{ platform_option(platform) }}{% endfor %}
+                            </optgroup>
+                            {% endif %}
+                        </select>
+                    </div>
+                    <div class="col-sm">
+                        <label for="status" class="form-label">Status</label>
+                        <select id="status" name="status" class="form-select" required>
+                            {% for code, status in STATUSES.items() %}
+                            <option value="{{ code }}">{{ status.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-auto">
+                        <button class="btn btn-primary" type="submit">Add</button>
+                    </div>
+                </form>
             </div>
         </div>
 
