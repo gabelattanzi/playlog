@@ -1,9 +1,10 @@
 import os
+import sqlite3
 from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
 import database
 import rawg
@@ -60,6 +61,19 @@ def search():
     return render_template("search.html", query=query, results=results, error=error)
 
 
+def get_other_platforms(game):
+    """Return the platforms RAWG doesn't list for this game.
+
+    RAWG's lists can be incomplete (Hotline Miami is missing PlayStation 3), so
+    the add form offers these too.
+    """
+    listed = [p["rawg_id"] for p in game["platforms"]]
+    try:
+        return [p for p in rawg.get_platforms() if p["rawg_id"] not in listed]
+    except rawg.RawgError:
+        return []  # the form still works with the game's own platforms
+
+
 @app.get("/games/<int:rawg_id>")
 def game_details(rawg_id):
     try:
@@ -68,7 +82,71 @@ def game_details(rawg_id):
         abort(404)
     except rawg.RawgError as e:
         return render_template("game.html", game=None, error=str(e)), 502
-    return render_template("game.html", game=game, error=None)
+
+    entries = get_db().execute("""
+        SELECT e.status, p.rawg_id AS platform_rawg_id, p.name AS platform
+        FROM collection_entries AS e
+        JOIN games     AS g ON g.id = e.game_id
+        JOIN platforms AS p ON p.id = e.platform_id
+        WHERE g.rawg_id = ?
+        ORDER BY p.name
+    """, (rawg_id,)).fetchall()
+    return render_template(
+        "game.html",
+        game=game,
+        error=None,
+        entries=entries,
+        owned_platforms=[entry["platform_rawg_id"] for entry in entries],
+        other_platforms=get_other_platforms(game),
+    )
+
+
+@app.post("/games/<int:rawg_id>/add")
+def add_entry(rawg_id):
+    """Save a game to the collection with the chosen platform and status."""
+    details_page = url_for("game_details", rawg_id=rawg_id)
+
+    # Get the game from RAWG again instead of trusting details sent by the browser.
+    try:
+        game = rawg.get_game(rawg_id)
+    except rawg.GameNotFound:
+        abort(404)
+    except rawg.RawgError as e:
+        flash(f"The game wasn't saved. {e}", "danger")
+        return redirect(details_page)
+
+    platform_rawg_id = request.form.get("platform", type=int)
+    status = request.form.get("status")
+    platforms = {p["rawg_id"]: p["name"] for p in game["platforms"] + get_other_platforms(game)}
+    if platform_rawg_id not in platforms or status not in STATUSES:
+        flash("Choose a platform and a status from the lists.", "warning")
+        return redirect(details_page)
+    platform = platforms[platform_rawg_id]
+
+    db = get_db()
+    try:
+        with db:  # saves all three inserts, or none of them if one fails
+            db.execute("""
+                INSERT INTO games (rawg_id, slug, title, released, cover_url)
+                VALUES (:rawg_id, :slug, :title, :released, :cover_url)
+                ON CONFLICT (rawg_id) DO NOTHING
+            """, {key: game[key] for key in ("rawg_id", "slug", "title", "released", "cover_url")})
+            db.execute("""
+                INSERT INTO platforms (rawg_id, name) VALUES (?, ?)
+                ON CONFLICT (rawg_id) DO NOTHING
+            """, (platform_rawg_id, platform))
+            db.execute("""
+                INSERT INTO collection_entries (game_id, platform_id, status)
+                VALUES ((SELECT id FROM games WHERE rawg_id = ?),
+                        (SELECT id FROM platforms WHERE rawg_id = ?),
+                        ?)
+            """, (rawg_id, platform_rawg_id, status))
+    except sqlite3.IntegrityError:  # UNIQUE (game_id, platform_id)
+        flash(f"You already have {game['title']} on {platform}.", "warning")
+        return redirect(details_page)
+
+    flash(f"Added {game['title']} on {platform} to your collection.", "success")
+    return redirect(url_for("collection"))
 
 
 @app.get("/collection")
@@ -83,6 +161,47 @@ def collection():
         ORDER BY e.added_at DESC, e.id DESC
     """).fetchall()
     return render_template("collection.html", entries=entries)
+
+
+def get_entry_or_404(entry_id):
+    """Return one collection entry with its game title and platform name."""
+    entry = get_db().execute("""
+        SELECT e.id, e.game_id, g.title, p.name AS platform
+        FROM collection_entries AS e
+        JOIN games     AS g ON g.id = e.game_id
+        JOIN platforms AS p ON p.id = e.platform_id
+        WHERE e.id = ?
+    """, (entry_id,)).fetchone()
+    if entry is None:
+        abort(404)
+    return entry
+
+
+@app.post("/entries/<int:entry_id>/status")
+def update_status(entry_id):
+    entry = get_entry_or_404(entry_id)
+    status = request.form.get("status")
+    if status not in STATUSES:
+        abort(400)
+
+    with get_db() as db:
+        db.execute("UPDATE collection_entries SET status = ? WHERE id = ?", (status, entry_id))
+    flash(f"{entry['title']} on {entry['platform']} is now \"{STATUSES[status]['label']}\".", "success")
+    return redirect(url_for("collection"))
+
+
+@app.post("/entries/<int:entry_id>/delete")
+def delete_entry(entry_id):
+    entry = get_entry_or_404(entry_id)
+    with get_db() as db:
+        db.execute("DELETE FROM collection_entries WHERE id = ?", (entry_id,))
+        # Remove the game too, unless it's still saved on another platform.
+        db.execute("""
+            DELETE FROM games
+            WHERE id = ? AND id NOT IN (SELECT game_id FROM collection_entries)
+        """, (entry["game_id"],))
+    flash(f"Removed {entry['title']} on {entry['platform']} from your collection.", "success")
+    return redirect(url_for("collection"))
 
 
 @app.get("/about")
