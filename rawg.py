@@ -4,6 +4,7 @@ Every request needs the API key from the RAWG_API_KEY environment variable,
 which app.py loads from the .env file.
 """
 import os
+from functools import cache
 
 import requests
 
@@ -76,6 +77,18 @@ def get_game(rawg_id):
     details["developers"] = [d["name"] for d in game.get("developers") or []]
     details["website"] = game.get("website") or ""
     return details
+
+
+@cache  # the list rarely changes, so only fetch it once each time the app runs
+def get_platforms():
+    """Return every platform RAWG knows about, sorted by name."""
+    platforms = []
+    page = 1
+    while page:
+        data = _get("/platforms", page=page, page_size=40)  # 40 is RAWG's maximum
+        platforms += [{"rawg_id": p["id"], "name": p["name"]} for p in data["results"]]
+        page = page + 1 if data["next"] else None
+    return sorted(platforms, key=lambda p: p["name"].lower())
 
 
 if __name__ == "__main__":
