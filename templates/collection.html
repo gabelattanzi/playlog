@@ -8,11 +8,27 @@
 </div>
 
 {% if entries %}
-<p class="text-body-secondary">
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <div id="status-filter" class="btn-group flex-wrap" role="group" aria-label="Filter by status">
+        <button type="button" class="btn btn-outline-primary active" data-status="">All</button>
+        {% for code, status in STATUSES.items() %}
+        <button type="button" class="btn btn-outline-primary" data-status="{{ code }}">{{ status.label }}</button>
+        {% endfor %}
+    </div>
+    <select id="platform-filter" class="form-select w-auto" aria-label="Filter by platform" autocomplete="off">
+        <option value="">All platforms</option>
+        {% for platform in entries|map(attribute="platform")|unique|sort %}
+        <option>{{ platform }}</option>
+        {% endfor %}
+    </select>
+    <input id="title-filter" class="form-control w-auto" type="search" placeholder="Filter by title"
+           aria-label="Filter by title" autocomplete="off">
+</div>
+<p id="entry-count" class="text-body-secondary" aria-live="polite">
     {{ entries|length }} {{ "entry" if entries|length == 1 else "entries" }}
 </p>
 <div class="table-responsive bg-white rounded border shadow-sm">
-    <table class="table table-hover align-middle mb-0">
+    <table id="collection-table" class="table table-hover align-middle mb-0">
         <thead class="table-light">
             <tr>
                 <th scope="col"><span class="visually-hidden">Cover</span></th>
@@ -27,7 +43,7 @@
         <tbody>
             {% for entry in entries %}
             {% set status = STATUSES[entry.status] %}
-            <tr>
+            <tr data-status="{{ entry.status }}" data-platform="{{ entry.platform }}" data-title="{{ entry.title }}">
                 <td>
                     <img src="{{ entry.cover_url or url_for('static', filename='img/no-cover.svg') }}"
                          class="rounded collection-cover" alt="" loading="lazy">
@@ -41,19 +57,21 @@
                 <td><span class="badge text-bg-{{ status.color }}">{{ status.label }}</span></td>
                 <td class="text-nowrap">{{ entry.added_at|nice_date }}</td>
                 <td>
-                    <form class="d-flex gap-2" method="post"
+                    <form class="status-form d-flex gap-2" method="post"
                           action="{{ url_for('update_status', entry_id=entry.id) }}">
-                        <select name="status" class="form-select form-select-sm w-auto"
+                        <select name="status" class="form-select form-select-sm w-auto" autocomplete="off"
                                 aria-label="Status for {{ entry.title }} on {{ entry.platform }}">
                             {% for code, option in STATUSES.items() %}
                             <option value="{{ code }}" {{ "selected" if code == entry.status }}>{{ option.label }}</option>
                             {% endfor %}
                         </select>
-                        <button class="btn btn-sm btn-outline-primary" type="submit">Update</button>
+                        {# collection.js saves the change right away, so the button is only a backup. #}
+                        <noscript><button class="btn btn-sm btn-outline-primary" type="submit">Update</button></noscript>
                     </form>
                 </td>
                 <td>
-                    <form method="post" action="{{ url_for('delete_entry', entry_id=entry.id) }}">
+                    <form class="delete-form" method="post" data-name="{{ entry.title }} on {{ entry.platform }}"
+                          action="{{ url_for('delete_entry', entry_id=entry.id) }}">
                         <button class="btn btn-sm btn-outline-danger" type="submit"
                                 aria-label="Remove {{ entry.title }} on {{ entry.platform }}">Remove</button>
                     </form>
@@ -62,6 +80,7 @@
             {% endfor %}
         </tbody>
     </table>
+    <p id="no-matches" class="text-center text-body-secondary py-4 mb-0" hidden>No games match these filters.</p>
 </div>
 {% else %}
 <div class="text-center py-5 bg-white rounded border">
@@ -69,4 +88,8 @@
     <a class="btn btn-primary" href="{{ url_for('search') }}">Search for a game</a>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/collection.js') }}"></script>
 {% endblock %}
