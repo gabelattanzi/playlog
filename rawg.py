@@ -9,7 +9,7 @@ from functools import cache
 import requests
 
 BASE_URL = "https://api.rawg.io/api"
-TIMEOUT = 5  # seconds to wait for RAWG before giving up
+TIMEOUT = 15  # seconds to wait for RAWG, which can be slow at busy times
 
 
 class RawgError(Exception):
@@ -55,6 +55,7 @@ def _summary(game):
         "title": game["name"],
         "released": game.get("released"),  # "YYYY-MM-DD" or None
         "cover_url": game.get("background_image"),  # can be None
+        "libraries": game.get("added") or 0,  # how many RAWG users have saved it
         "platforms": [
             {"rawg_id": p["platform"]["id"], "name": p["platform"]["name"]}
             for p in game.get("platforms") or []
@@ -62,10 +63,17 @@ def _summary(game):
     }
 
 
-def search_games(query, limit=10):
-    """Return up to `limit` games whose titles match `query`."""
-    data = _get("/games", search=query, page_size=limit)
-    return [_summary(game) for game in data["results"]]
+def search_games(query, page=1, page_size=20):
+    """Return one page of games whose titles match `query`."""
+    try:
+        data = _get("/games", search=query, page=page, page_size=page_size)
+    except GameNotFound:  # RAWG sends a 404 for a page past the last one
+        return {"games": [], "total": 0, "has_next": False}
+    return {
+        "games": [_summary(game) for game in data["results"]],
+        "total": data["count"],
+        "has_next": bool(data["next"]),
+    }
 
 
 def get_game(rawg_id):
@@ -98,6 +106,6 @@ if __name__ == "__main__":
     from dotenv import load_dotenv
 
     load_dotenv()
-    for g in search_games(" ".join(sys.argv[1:]) or "hotline miami", limit=5):
+    for g in search_games(" ".join(sys.argv[1:]) or "hotline miami", page_size=5)["games"]:
         names = ", ".join(p["name"] for p in g["platforms"])
         print(f"{g['rawg_id']:>7}  {g['title']}  ({g['released']})  [{names}]")
