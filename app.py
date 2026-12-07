@@ -24,6 +24,12 @@ STATUSES = {
     "dropped": {"label": "Dropped", "color": "danger"},
 }
 
+RESULTS_PER_PAGE = 20
+
+# Search results saved by fewer RAWG users than this are usually fan-made or junk
+# entries, so the search page tucks them behind a button.
+MIN_LIBRARIES = 5
+
 
 @app.context_processor
 def add_template_globals():
@@ -45,20 +51,49 @@ def nice_date(value):
 
 @app.get("/")
 def home():
-    return render_template("index.html")
+    db = get_db()
+    counts = dict.fromkeys(STATUSES, 0)  # so statuses with no entries show 0
+    for row in db.execute("SELECT status, COUNT(*) AS total FROM collection_entries GROUP BY status"):
+        counts[row["status"]] = row["total"]
+
+    playing = db.execute("""
+        SELECT g.rawg_id, g.title, g.cover_url, p.name AS platform
+        FROM collection_entries AS e
+        JOIN games     AS g ON g.id = e.game_id
+        JOIN platforms AS p ON p.id = e.platform_id
+        WHERE e.status = 'playing'
+        ORDER BY e.added_at DESC, e.id DESC
+        LIMIT 4
+    """).fetchall()
+    return render_template("index.html", counts=counts, playing=playing)
 
 
 @app.get("/search")
 def search():
     query = request.args.get("q", "").strip()
-    results = []
+    page = max(request.args.get("page", 1, type=int), 1)
+    results = {"games": [], "total": 0, "has_next": False}
     error = None
     if query:
         try:
-            results = rawg.search_games(query)
+            results = rawg.search_games(query, page, RESULTS_PER_PAGE)
         except rawg.RawgError as e:
             error = str(e)
-    return render_template("search.html", query=query, results=results, error=error)
+
+    games = results["games"]
+    skipped = (page - 1) * RESULTS_PER_PAGE  # results on earlier pages
+    return render_template(
+        "search.html",
+        query=query,
+        error=error,
+        known=[game for game in games if game["libraries"] >= MIN_LIBRARIES],
+        less_known=[game for game in games if game["libraries"] < MIN_LIBRARIES],
+        page=page,
+        has_next=results["has_next"],
+        first=skipped + 1,
+        last=skipped + len(games),
+        total=results["total"],
+    )
 
 
 def get_other_platforms(game):
