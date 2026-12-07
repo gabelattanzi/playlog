@@ -9,6 +9,10 @@ Built with Flask, SQLite, Jinja, Bootstrap, JavaScript, and the
 
 CSC235 final project by Gabe Lattanzi.
 
+## Video walkthrough
+
+[Watch the PlayLog walkthrough](https://youtu.be/FyhyFach6Kw)
+
 ## Setup
 
 You need Python 3.10 or newer and an internet connection. Open a terminal in
