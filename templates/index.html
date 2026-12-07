@@ -8,7 +8,7 @@
         PlayLog keeps track of the games you own across every platform, and
         whether you want to play them, are playing them, or have finished them.
     </p>
-    <form class="d-flex gap-2 col-lg-6" action="{{ url_for('search') }}" method="get" role="search">
+    <form id="search-form" class="d-flex gap-2 col-lg-6" action="{{ url_for('search') }}" method="get" role="search">
         <label for="home-search" class="visually-hidden">Game title</label>
         <input id="home-search" class="form-control" type="search" name="q"
                placeholder="Search for a game, e.g. Hotline Miami" required>
@@ -18,6 +18,45 @@
 
 <section>
     <h2 class="h4">Your collection at a glance</h2>
-    <p class="text-body-secondary">Collection stats will appear here.</p>
+    <div class="row row-cols-2 row-cols-md-4 g-3">
+        {% for code, status in STATUSES.items() %}
+        <div class="col">
+            <a class="card game-card h-100 text-center text-decoration-none"
+               href="{{ url_for('collection', status=code) }}">
+                <span class="card-body">
+                    <span class="d-block fs-2 fw-bold">{{ counts[code] }}</span>
+                    <span class="badge text-bg-{{ status.color }}">{{ status.label }}</span>
+                </span>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
 </section>
+
+{% if playing %}
+<section class="mt-4">
+    <h2 class="h4">Currently playing</h2>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+        {% for game in playing %}
+        <div class="col">
+            <div class="card h-100 game-card">
+                <img src="{{ game.cover_url or url_for('static', filename='img/no-cover.svg') }}"
+                     class="card-img-top game-cover" alt="Cover art for {{ game.title }}">
+                <div class="card-body">
+                    <h3 class="card-title h6">
+                        <a class="stretched-link text-decoration-none"
+                           href="{{ url_for('game_details', rawg_id=game.rawg_id) }}">{{ game.title }}</a>
+                    </h3>
+                    <p class="card-text small text-body-secondary">{{ game.platform }}</p>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
 {% endblock %}
