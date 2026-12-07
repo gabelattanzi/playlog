@@ -20,6 +20,8 @@
                 <th scope="col">Platform</th>
                 <th scope="col">Status</th>
                 <th scope="col">Added</th>
+                <th scope="col">Change status</th>
+                <th scope="col"><span class="visually-hidden">Remove</span></th>
             </tr>
         </thead>
         <tbody>
@@ -38,6 +40,24 @@
                 <td>{{ entry.platform }}</td>
                 <td><span class="badge text-bg-{{ status.color }}">{{ status.label }}</span></td>
                 <td class="text-nowrap">{{ entry.added_at|nice_date }}</td>
+                <td>
+                    <form class="d-flex gap-2" method="post"
+                          action="{{ url_for('update_status', entry_id=entry.id) }}">
+                        <select name="status" class="form-select form-select-sm w-auto"
+                                aria-label="Status for {{ entry.title }} on {{ entry.platform }}">
+                            {% for code, option in STATUSES.items() %}
+                            <option value="{{ code }}" {{ "selected" if code == entry.status }}>{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary" type="submit">Update</button>
+                    </form>
+                </td>
+                <td>
+                    <form method="post" action="{{ url_for('delete_entry', entry_id=entry.id) }}">
+                        <button class="btn btn-sm btn-outline-danger" type="submit"
+                                aria-label="Remove {{ entry.title }} on {{ entry.platform }}">Remove</button>
+                    </form>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
