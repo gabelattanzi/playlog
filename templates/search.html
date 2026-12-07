@@ -1,24 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{% if query %}{{ query }} - Search{% else %}Search{% endif %}{% endblock %}
 
-{% block content %}
-<h1 class="mb-3">Search games</h1>
-
-<form class="d-flex gap-2 mb-4 col-lg-6" action="{{ url_for('search') }}" method="get" role="search">
-    <label for="search-q" class="visually-hidden">Game title</label>
-    <input id="search-q" class="form-control" type="search" name="q" value="{{ query }}"
-           placeholder="Game title" required autofocus>
-    <button class="btn btn-primary" type="submit">Search</button>
-</form>
-
-{% if error %}
-<div class="alert alert-danger" role="alert">{{ error }}</div>
-{% elif query and not results %}
-<p class="text-body-secondary">No games found for "{{ query }}". Try a different spelling.</p>
-{% elif results %}
-<p class="text-body-secondary">Top {{ results|length }} results for "{{ query }}"</p>
+{% macro game_cards(games) %}
 <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
-    {% for game in results %}
+    {% for game in games %}
     <div class="col">
         <div class="card h-100 game-card">
             <img src="{{ game.cover_url or url_for('static', filename='img/no-cover.svg') }}"
@@ -28,7 +13,10 @@
                     <a class="stretched-link text-decoration-none"
                        href="{{ url_for('game_details', rawg_id=game.rawg_id) }}">{{ game.title }}</a>
                 </h2>
-                <p class="card-text small text-body-secondary mb-2">Released {{ game.released|nice_date }}</p>
+                <p class="card-text small text-body-secondary mb-2">
+                    Released {{ game.released|nice_date }}<br>
+                    In {{ "{:,}".format(game.libraries) }} RAWG {{ "library" if game.libraries == 1 else "libraries" }}
+                </p>
                 {% for platform in game.platforms %}
                 <span class="badge text-bg-light border">{{ platform.name }}</span>
                 {% endfor %}
@@ -37,5 +25,56 @@
     </div>
     {% endfor %}
 </div>
+{% endmacro %}
+
+{% block content %}
+<h1 class="mb-3">Search games</h1>
+
+<form id="search-form" class="d-flex gap-2 mb-4 col-lg-6" action="{{ url_for('search') }}" method="get" role="search">
+    <label for="search-q" class="visually-hidden">Game title</label>
+    <input id="search-q" class="form-control" type="search" name="q" value="{{ query }}"
+           placeholder="Game title" required autofocus>
+    <button class="btn btn-primary" type="submit">Search</button>
+</form>
+
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% elif query and not (known or less_known) %}
+<p class="text-body-secondary">
+    {% if page > 1 %}No more results for "{{ query }}".
+    {% else %}No games found for "{{ query }}". Try a different spelling.{% endif %}
+</p>
+{% elif query %}
+<p class="text-body-secondary">
+    Showing {{ "{:,}".format(first) }}–{{ "{:,}".format(last) }} of {{ "{:,}".format(total) }} matches for "{{ query }}"
+</p>
+{{ game_cards(known) }}
+
+{% if less_known %}
+{# Start open if there is nothing else to show on this page. #}
+{% set label = "%d less-known result%s"|format(less_known|length, "" if less_known|length == 1 else "s") %}
+<button id="less-known-button" class="btn btn-outline-secondary my-3" type="button"
+        data-label="{{ label }}" aria-controls="less-known-results"
+        aria-expanded="{{ 'false' if known else 'true' }}">{{ "Show" if known else "Hide" }} {{ label }}</button>
+<div id="less-known-results" {{ "hidden" if known }}>
+    {{ game_cards(less_known) }}
+</div>
 {% endif %}
+{% endif %}
+
+{% if query and (page > 1 or has_next) %}
+<nav class="d-flex justify-content-center align-items-center gap-3 mt-4" aria-label="Search result pages">
+    {% if page > 1 %}
+    <a class="btn btn-outline-primary" href="{{ url_for('search', q=query, page=page - 1) }}">Previous</a>
+    {% endif %}
+    <span>Page {{ page }}</span>
+    {% if has_next %}
+    <a class="btn btn-outline-primary" href="{{ url_for('search', q=query, page=page + 1) }}">Next</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
 {% endblock %}
